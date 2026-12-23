@@ -97,4 +97,8 @@ a{color:var(--act)}
 .meld{margin-top:14px;font-weight:600}
 .hin{background:var(--tint);border-radius:20px;padding:14px 18px;margin-top:20px}.hin button{background:var(--bg);margin-top:10px}
 .voll{width:100%;margin-top:12px}
+.tafel{background:var(--tint);border-radius:22px;padding:14px;margin-top:16px}
+.tafel .seg{grid-template-columns:repeat(3,1fr);background:var(--bg);margin-top:10px}.tafel .seg button{padding:6px 4px}
+.tafel .seg span{display:block;font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tafel .chips{margin-top:12px}.tafel .chips button{background:var(--bg);padding:8px 14px}.tafel .chips button[aria-pressed=true]{background:var(--ink)}
 @media(max-height:720px){.an-k .ask{font-size:24px}.an-k .ask+p{display:none}}

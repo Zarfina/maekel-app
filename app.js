@@ -71,7 +71,7 @@ return`<div class="plain"><h1>Alle Sorten</h1>${suche()}<div id="rest" ${S.q.tri
 katzen(){return`<div class="plain"><h1>Meine Katzen</h1><div style="margin-top:14px">${S.cats.map(c=>`<button class="cat ch" data-k="${esc(c.id)}">${av(c,'n')}<span><h3>${esc(c.n)}</h3><span class="s">${zahl(S.r.filter(r=>r.c==c.id).length,'Bewertung','Bewertungen')}</span></span><span class="s" style="flex:none">Ändern</span></button>`).join('')}</div>
 <button class="voll" style="margin-top:20px" data-k="neu">Katze hinzufügen</button>
 <h2>Sicherung</h2><p class="s">${S.e.sicher?`Letzte Sicherung ${ago(S.e.sicher)}, seither ${zahl(seitZuletzt(),'Bewertung','Bewertungen')}.`:'Noch keine Sicherung. Deine Daten liegen nur auf diesem Handy.'}</p><button class="voll" data-n="sicherung">Sichern oder wiederherstellen</button>
-<h2>Über die App</h2><p class="s">Neue Barcodes schlägt die App bei <a href="https://world.openpetfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Pet Food Facts</a> nach (Daten unter <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>). Dorthin geht nur der Barcode. Katzen, Fotos und Bewertungen bleiben auf diesem Handy.</p><p class="s" style="margin-top:8px">Barcode-Leser: zxing-wasm (MIT) mit zxing-cpp (Apache 2.0). Schrift: Gabarito (SIL OFL 1.1).</p></div>`},
+<h2>Über die App</h2><p class="s">Neue Barcodes schlägt die App bei <a href="https://world.openpetfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Pet Food Facts</a> nach (Daten unter <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>). Dorthin geht nur der Barcode. Katzen, Fotos und Bewertungen bleiben auf diesem Handy.</p><p class="s" style="margin-top:8px">Barcode-Leser: zxing-wasm (MIT) mit zxing-cpp (Apache 2.0). Texterkennung: Tesseract.js (Apache 2.0). Schrift: Gabarito (SIL OFL 1.1).</p></div>`},
 
 katze(id){const c=S.cats.find(c=>c.id==id),neu=!c,erste=!S.cats.length;if(!S.kd)S.kd=neu?{n:'',img:''}:{n:c.n,img:c.img};const d=S.kd,has=Daten.okBild(d.img);
 return`<div class="plain">${erste?'':BACK}<h1>${erste?'Wie heisst deine Katze?':neu?'Neue Katze':esc(c.n)}</h1>${erste?'<p style="margin-top:10px">Danach kannst du gleich das erste Futter scannen. Weitere Katzen fügst du später hinzu.</p>':''}<form id="kf">
@@ -88,13 +88,40 @@ ${teilbar?'<button class="go" style="margin-top:20px" data-a="teilen">Sicherung 
 const formular=alt=>{const d=S.d,art=d.a||'nass',k=d.k||(art=='trocken'?'sack':'dose'),vor=f=>[...new Set(S.p.map(p=>p[f]).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
 return`<div class="field fn">${BACK}<h1>${alt?'Angaben ändern':'Neue Sorte'}</h1>${alt?'':'<p style="margin:8px 0 16px">Dieses Futter kennt die App noch nicht. Einmal erfassen genügt.</p>'}${peek('n')}</div><div class="sheet"><form id="nf">
 ${d.code&&!alt?`<p style="margin-top:24px">Barcode <b>${esc(d.code)}</b><br><span class="s">Stimmt die Nummer mit der Packung überein? Sonst geh zurück und scanne nochmals.</span></p><p class="meld" id="dbm" role="status">${esc(d.info||'')}</p>${S.p.length?'<button type="button" class="ln" data-n="zuordnen">Diese Sorte habe ich schon erfasst</button>':''}`:'<div style="height:12px"></div>'}
+<h3 style="margin:18px 0 6px">Foto</h3><input id="ph" type="file" accept="image/*" capture="environment" hidden><input id="pg" type="file" accept="image/*" hidden><button type="button" class="voll" style="margin-top:0" data-a="knipsen">${Daten.okBild(d.img)?'Neu fotografieren':'Packung fotografieren'}</button>${Daten.okBild(d.img)?'':'<p class="s" style="margin-top:8px">Die App liest den Text auf der Vorderseite. Marke und Sorte kannst du dann antippen.</p>'}<button type="button" class="ln" data-a="galerie">Aus der Galerie wählen</button>${Daten.okBild(d.img)?`<div class="what" style="align-items:center;margin-top:34px"><button type="button" class="ln" data-a="keinbild">Foto entfernen</button>${pic(d)}</div>`:''}
+<div id="tx" role="status">${tafel()}</div>
 <label id="al">Futterart</label><div class="seg" role="group" aria-labelledby="al">${Object.entries(ART).map(([a,t])=>`<button type="button" data-art="${a}" aria-pressed="${a==art}">${t}</button>`).join('')}</div>
 <label for="b">Marke</label><input id="b" required maxlength="40" autocomplete="off" list="bl" value="${esc(d.b)}"><datalist id="bl">${vor('b')}</datalist>
 <label for="n">Sorte</label><input id="n" required maxlength="60" autocomplete="off" placeholder="z. B. Ente mit Spargel" value="${esc(d.n)}">
 <label for="l">Linie (freiwillig)</label><input id="l" maxlength="40" autocomplete="off" list="ll" placeholder="z. B. Juicy Filets" value="${esc(d.l)}"><datalist id="ll">${vor('l')}</datalist>
 <label for="k">Verpackung</label><select id="k">${VERPACKUNG.map(([v,t])=>`<option value="${v}" ${k==v?'selected':''}>${t}</option>`).join('')}</select>
-<label for="ph">Foto (freiwillig)</label><input id="ph" type="file" accept="image/*" style="padding:12px">${Daten.okBild(d.img)?`<div class="what" style="align-items:center;margin-top:34px"><button type="button" class="ln" data-a="keinbild">Foto entfernen</button>${pic(d)}</div>`:''}
 <button class="go" style="margin-top:28px">${alt?'Speichern':'Speichern und bewerten'}</button></form>${alt?'<button class="ln" style="margin-top:12px" data-a="delsorte">Sorte löschen</button>':''}</div>`};
+
+/* ---------- Text vom Packungsfoto ---------- */
+/* S.d.les gehört zum offenen Formular: nr des Fotos, stand (laeuft, da, leer, fehler), w gelesene Wörter. */
+const FELD={b:'Marke',n:'Sorte',l:'Linie'},LANG={b:40,n:60,l:40};
+const teile=t=>(t||'').split(/\s+/).filter(Boolean);
+const tafel=()=>{const d=S.d,x=d.les;if(!x)return'';
+  if(x.stand!='da')return`<p class="meld">${{laeuft:'Der Text wird gelesen … Du kannst schon weiter ausfüllen.',leer:'Auf dem Foto war kein Text lesbar. Versuch es näher und ohne Spiegelung, oder trag das Futter selbst ein.',fehler:'Der Text liess sich nicht lesen. Beim ersten Mal braucht es dafür Internet. Trag das Futter bitte selbst ein.'}[x.stand]}</p>`;
+  const z=d.ziel||'b',in_=teile(d[z]).map(norm);
+  return`<div class="tafel"><h3>Was steht wo?</h3><p class="s">Wähle ein Feld und tippe die passenden Wörter an.</p><div class="seg" role="group" aria-label="Feld">${Object.entries(FELD).map(([f,t])=>`<button type="button" data-ziel="${f}" aria-pressed="${f==z}">${t}<span>${esc(d[f])||'leer'}</span></button>`).join('')}</div><div class="chips" role="group" aria-label="Gelesene Wörter">${x.w.map((w,i)=>`<button type="button" data-w="${i}" aria-pressed="${in_.includes(norm(w))}">${esc(w)}</button>`).join('')}</div></div>`};
+/* Zeichnet nur die Tafel neu, damit beim Tippen in den Feldern nichts verloren geht. */
+const tafelNeu=()=>{const e=$('#tx');if(e)e.innerHTML=tafel()};
+const setze=(f,t)=>{S.d[f]=t;const e=$('#'+f);if(e)e.value=t};
+const wort=i=>{const d=S.d,z=d.ziel||'b',w=d.les.w[i],l=teile(d[z]),ohne=l.filter(x=>norm(x)!=norm(w)),neu=(ohne.length<l.length?ohne:[...l,w]).join(' ');
+  if(neu.length>LANG[z])return toast(`${FELD[z]} ist schon voll.`);setze(z,neu);tafelNeu();$(`[data-w="${i}"]`)?.focus()};
+const lies=async f=>{
+  const nr=neueId();S.d.les={nr,stand:'laeuft',w:[]};tafelNeu();
+  let w=null,stand;try{w=await Text.lesen(f);stand=w?.length?'da':'leer'}catch{stand='fehler'}
+  const d=S.d;if(d.les?.nr!=nr)return;if(!w&&stand!='fehler'){delete d.les;return tafelNeu()}
+  d.les={nr,stand,w:w||[]};
+  /* Schon erfasste Marken und Linien erkennt die App selbst, auch wenn sie zusammen- oder auseinandergeschrieben sind. */
+  const eng=t=>norm(t).replace(/[^a-z0-9]/g,''),alles=eng(d.les.w.join('')),einzeln=d.les.w.map(eng);
+  const kennt=(k,l)=>[...new Set(l.map(p=>p[k]))].filter(x=>eng(x||'').length>3&&(alles.includes(eng(x))||teile(x).every(y=>einzeln.includes(eng(y))))).sort((a,b)=>b.length-a.length)[0];
+  if(!d.b){const b=kennt('b',S.p);if(b)setze('b',b)}
+  if(d.b&&!d.l&&!d.id){const l=kennt('l',S.p.filter(p=>p.b==d.b));if(l)setze('l',l)}
+  d.ziel=d.b?'n':'b';tafelNeu();
+};
 
 /* ---------- Zeichnen ---------- */
 const NAV=[['scannen','Scannen','M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16'],['sorten','Sorten','M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'],['katzen','Katzen','M4 20V5l5 4h6l5-4v15q-8 3-16 0zM9 14h.01M15 14h.01']];
@@ -108,6 +135,7 @@ const draw=()=>{
   if(wechsel){
     S.ed='';S.q='';S.kd=null;S.im=null;S.pick={};
     if(v!='scannen')kameraAus();
+    if(v!='neu'&&v!='zuordnen'){Text.stop();if(S.d.les?.stand=='laeuft')delete S.d.les}
     if(v=='neu'&&S.d.id)S.d={};
     if(v=='sorte')S.d={...(S.p.find(p=>p.id==id)||{})};
     if(v=='futter'){const p=S.p.find(p=>p.id==id);if(p&&p.a!=(S.e.art||'nass'))S.e={...S.e,art:p.a}}
@@ -163,7 +191,10 @@ hand(){S.d={};go('neu')},
 noedit(){S.ed='';draw()},
 delrate(){const old=S.r;S.r=old.filter(r=>r.id!=S.ed);rated('Gelöscht. Urteil: ',old)},
 nophoto(){S.kd.img='';draw()},
-keinbild(){S.d.img='';draw()},
+keinbild(){S.d.img='';delete S.d.les;Text.stop();draw()},
+/* «capture» am ersten Feld öffnet auf dem Handy direkt die Rückkamera, das zweite die Galerie. */
+knipsen(){$('#ph').click()},
+galerie(){$('#pg').click()},
 delcat(){const{id}=seite(),c=S.cats.find(c=>c.id==id),o=[S.cats,S.r];S.cats=o[0].filter(x=>x.id!=id);S.r=o[1].filter(r=>r.c!=id);if(S.f==id)S.f='';after=[c.n+' entfernt',()=>{[S.cats,S.r]=o}];go('katzen')},
 delsorte(){const{id}=seite(),o=[S.p,S.r];S.p=o[0].filter(x=>x.id!=id);S.r=o[1].filter(r=>r.p!=id);S.d={};after=['Sorte gelöscht',()=>{[S.p,S.r]=o}];go('sorten')},
 async rate(){const p=seite().id,t=Date.now(),old=S.r;S.r=[...old,...Object.entries(S.pick).map(([c,v])=>({id:neueId(),p,c,v,t,u:t}))];S.pick={};last=null;if(await draw())toast('Gespeichert',()=>S.r=old)},
@@ -179,6 +210,8 @@ document.addEventListener('click',e=>{
   else if(d.k)go('katze-'+d.k);
   else if(d.p)go('futter-'+d.p);
   else if(d.z){const t=Date.now();S.p=S.p.map(p=>p.id==d.z?{...p,codes:[...new Set([...p.codes,S.d.code])],u:t}:p);S.d={};go('futter-'+d.z)}
+  else if(d.ziel){S.d.ziel=d.ziel;tafelNeu();$(`[data-ziel="${d.ziel}"]`).focus()}
+  else if(d.w)wort(+d.w);
   else if(d.art){S.d.a=d.art;S.d.k='';draw();$(`[data-art="${d.art}"]`).focus()}
   else if(d.sa){S.e={...S.e,art:d.sa};draw();$(`[data-sa="${d.sa}"]`).focus()}
   else if(d.ed){S.ed=d.ed;draw();$('[data-set][aria-pressed=true]')?.focus()}
@@ -189,13 +222,13 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id=='q'){const zu=!S.q.trim();S.q=t.value;const an=!!S.q.trim(),r=$('#rest');if(r)r.hidden=an;$('#hits').innerHTML=an?liste():r?sortiert():'';if(zu&&an)t.closest('form').scrollIntoView({block:'start'})}
-  if(['b','n','l','k'].includes(t.id))S.d[t.id]=t.value;
+  if(['b','n','l','k'].includes(t.id)){S.d[t.id]=t.value;if(S.d.les?.stand=='da')tafelNeu()}
   if(t.id=='kn'&&S.kd)S.kd.n=t.value;
 });
 document.addEventListener('change',async e=>{const t=e.target,f=t.files?.[0];
   if(t.id=='so'){S.e={...S.e,sort:t.value};draw()}
   if(!f)return;
-  if(t.id=='ph'){const d=S.d;shrink(f,0,u=>{if(S.d!==d)return;d.img=u;draw()})}
+  if(t.id=='ph'||t.id=='pg'){const d=S.d;shrink(f,0,u=>{if(S.d!==d)return;d.img=u;draw()});lies(f)}
   if(t.id=='kp'){const d=S.kd;shrink(f,1,u=>{if(S.kd!==d)return;d.img=u;draw()})}
   if(t.id=='im'){try{S.im=Daten.auspacken(await f.text());draw()}catch{t.value='';toast('Das ist keine lesbare Sicherung der Mäkel-App.')}}
 });
