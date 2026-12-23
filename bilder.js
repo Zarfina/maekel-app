@@ -1,0 +1,16 @@
+'use strict';
+/* Gezeichnete Dosen, Beutel, Säcke und die Katze. Übernommen aus dem Prototyp. */
+const can=(p,bc)=>{const c=/^#[0-9a-f]{6}$/i.test(p.c)?p.c:'#8a8a94',sack=p.k=='sack',bag=sack||p.k=='beutel',
+g={f:'<path d="M34 52q20-19 40 0q-20 19-40 0zM71 52l16-11v22z"/>',b:'<path d="M36 50c0-9 8-14 17-11 3-10 17-10 18 1l8 4-8 3c-1 13-9 20-19 20-9 0-16-7-16-17z"/>',r:'<path d="M48 46c-8 0-13-5-13-12 5 5 9 5 15 5h20c6 0 10 0 15-5 0 7-5 12-13 12l-3 17c-2 7-16 7-18 0z"/>'}[p.m]||'<text x="60" y="65" font-size="40" font-weight="700" text-anchor="middle">?</text>',
+gx=bc&&!bag?35:60,gy=bag?bc?50:64:75,gs=bag?.95:bc?.62:.72,
+bar=bc?`<g transform="translate(${bag?39:59} ${bag?76:63})"><rect width="42" height="25" rx="4" fill="#fff"/>${[...String(p.code)].map((d,i)=>`<rect x="${4+i*2.65}" y="4" width="${1+d%3*.5}" height="17" fill="#1b2340"/>`).join('')}</g>`:'';
+return `<svg viewBox="0 0 120 120" aria-hidden="true">${bag?`<path d="M24 10h72l-3 12 6 84q-39 7-78 0l6-84z" fill="${c}"/><path d="M24 10h72l-3 12H27z" fill="#fff" opacity=".4"/><path d="M85 22l5 86 9-2-6-84z" opacity=".14"/>${sack?'<path d="M26 26h68M22 96q38 6 76 0" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="5 4" opacity=".7"/>':''}`:`<path d="M10 42v44c0 15 100 15 100 0V42z" fill="${c}"/><path d="M92 46v48c11-2 18-5 18-8V42z" opacity=".16"/><path d="M10 83v5c0 15 100 15 100 0v-5c0 15-100 15-100 0z" fill="#a4b0c8"/><ellipse cx="60" cy="42" rx="50" ry="13" fill="#e4e9f3"/><ellipse cx="60" cy="42" rx="42" ry="9" fill="#c2ccde"/><ellipse cx="60" cy="40" rx="12" ry="3.500" fill="none" stroke="#f7f9fd" stroke-width="3"/>`}<g fill="#fff" transform="translate(${gx} ${gy}) scale(${gs}) translate(-60 -52)">${g}</g>${bar}</svg>`};
+/* Die Katze schaut über den Rand. Ihr Blick ist das Urteil: 2 zufrieden, 1 gelangweilt, 0 empört, n neugierig. */
+const head=(v,e)=>`<path d="M3 100C3 82 11 70 11 50C11 28 14 8 20 4c6-3 19 8 27 17 8-2 18-2 26 0C81 12 94 1 100 4c6 4 9 24 9 46 0 20 8 32 8 50z" fill="#1b2340"/>${{
+2:`<path d="M26 61q12-15 24 0M70 61q12-15 24 0" fill="none" stroke="${e}" stroke-width="6" stroke-linecap="round"/>`,
+1:`<path d="M24 52h28a14 13 0 0 1-28 0zM68 52h28a14 13 0 0 1-28 0z" fill="${e}"/><circle cx="43" cy="57" r="5" fill="#1b2340"/><circle cx="87" cy="57" r="5" fill="#1b2340"/>`,
+0:`<path d="M23 45l30 13c-5 14-27 11-30-13zM97 45L67 58c5 14 27 11 30-13z" fill="${e}"/><ellipse cx="39" cy="58" rx="2.500" ry="6" fill="#1b2340"/><ellipse cx="81" cy="58" rx="2.500" ry="6" fill="#1b2340"/>`,
+n:`<circle cx="38" cy="56" r="14" fill="${e}"/><circle cx="82" cy="56" r="14" fill="${e}"/><circle cx="38" cy="56" r="9" fill="#1b2340"/><circle cx="82" cy="56" r="9" fill="#1b2340"/><circle cx="41" cy="52" r="3" fill="#fff"/><circle cx="85" cy="52" r="3" fill="#fff"/>`}[v]}<path d="M54 74h12l-6 7z" fill="${e}"/>`;
+const peek=v=>`<div class="peek"><svg viewBox="0 0 120 88" aria-hidden="true">${head(v,`var(--f${v})`)}</svg></div>`;
+const face=(v,c)=>{const e=c||`var(--f${v})`;return `<svg class="face" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${e}"/><g transform="translate(2.400 12) scale(.36)">${head(v,e)}</g></svg>`};
+const BACK='<button class="back" data-a="back" aria-label="Zurück"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button>';
