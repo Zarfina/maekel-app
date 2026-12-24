@@ -40,8 +40,9 @@ zlib.js (MIT, Copyright 2012 imaya)
 Deutsche Sprachdaten für Tesseract (deu.traineddata.gz)
 Paket @tesseract.js-data/deu 1.0.0, https://github.com/naptha/tessdata
 Lizenz laut Paket: MIT
-Schrift Gabarito (wird von Google Fonts geladen)
-Copyright 2023 The Gabarito Project Authors
+
+Schrift Sofia Sans, Semi Condensed und Extra Condensed (wird von Google Fonts geladen)
+Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)
 SIL Open Font License, Version 1.1
 https://openfontlicense.org
 

@@ -2,6 +2,8 @@
 /* Mäkel-App, Version 1. Ansichten und Bedienung. Speicher: daten.js, Kamera: scan.js, Zeichnungen: bilder.js. */
 {
 const $=q=>document.querySelector(q),esc=t=>String(t??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),D=864e5;
+/* Gleiche Nummer wie STAND in sw.js. Steht unter «Katzen», damit klar ist, welche Fassung auf dem Handy läuft. */
+const VERSION={nr:5,tag:'24. Dezember 2026'};
 const M=['Verschmäht','Halb','Gefressen'],ART={nass:'Nassfutter',trocken:'Trockenfutter'};
 const VERPACKUNG=[['dose','Dose oder Schale'],['beutel','Beutel'],['sack','Sack']];
 const neueId=()=>crypto.randomUUID();
@@ -36,27 +38,37 @@ const save=()=>Daten.speichern(S).then(()=>true,()=>{toast('Speichern hat nicht 
 const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const finde=q=>{const w=norm(q).split(/\s+/).filter(Boolean);return S.p.filter(p=>{const t=norm(`${p.b} ${name(p)} ${ART[p.a]}`);return w.every(x=>t.includes(x))})};
 const item=(p,was='p')=>{const f=S.f&&st(rs(p.id,S.f)),[k,t]=f?[f.v,f.t]:verdict(p.id);return`<button class="it" data-${was}="${esc(p.id)}">${pic(p)}<span><span class="s">${esc(p.b)}${p.a=='trocken'?', Trockenfutter':''}</span><h3>${esc(name(p))}</h3><span class="s">${esc(t)}</span></span>${face(k)}</button>`};
-const suche=()=>`<form id="sf" role="search"><label for="q">Futter suchen</label><input id="q" type="search" enterkeyhint="search" autocomplete="off" value="${esc(S.q)}" placeholder="z. B. Ente oder Pets Deli"></form>`;
-const liste=()=>finde(S.q).map(p=>item(p)).join('')||'<p class="s" style="margin-top:16px">Nichts gefunden. Ist das Futter neu, scanne die Packung oder erfasse es von Hand.</p><button class="voll" data-a="hand">Von Hand erfassen</button>';
-const sortiert=()=>{const o=S.e.sort,l=S.p.filter(p=>p.a==(S.e.art||'nass')).map(p=>{const r=rs(p.id,S.f);return{p,a:avg(r),t:(r[0]||{t:0}).t}});l.sort(o=='neu'?(x,y)=>y.t-x.t:o=='worst'?(x,y)=>(x.a<0)-(y.a<0)||x.a-y.a:(x,y)=>y.a-x.a);return l.map(x=>item(x.p)).join('')||`<p class="s" style="margin-top:20px">Noch kein ${ART[S.e.art||'nass']} erfasst. Scanne eine Packung, um sie aufzunehmen.</p>`};
-const raten=(attr,an)=>`<div class="rate">${[2,1,0].map(v=>`<button class="b${v}" ${attr(v)} aria-pressed="${an(v)}">${face(v)}${M[v]}</button>`).join('')}</div>`;
+const suche=()=>`<form id="sf" class="such" role="search"><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" aria-label="Futter suchen" value="${esc(S.q)}" placeholder="Marke oder Sorte suchen"></form>`;
+/* Das Regal: ein Boden pro Urteil, darauf die Packungen, beliebteste zuerst. Weicht das Urteil einer Sorte vom Titel ab, steht es auf dem Schild. */
+const BODEN={2:'Mag ich',1:'Geht so',0:'Finger weg',n:'Noch nicht bewertet'};
+const regal=(l,art)=>{const g={2:[],1:[],0:[],n:[]};
+  for(const p of l){const r=rs(p.id,S.f),f=S.f&&st(r),[v,t]=f?[f.v,f.t]:verdict(p.id);g[v].push({p,t,a:avg(r),z:(r[0]||p).t})}
+  return[2,1,0,'n'].filter(v=>g[v].length).map(v=>`<section class="boden f${v}" style="--e:var(--e${v})"><h2>${BODEN[v]}</h2><div class="reihe">${g[v].sort((x,y)=>y.a-x.a||y.z-x.z).map(({p,t})=>`<button class="ware" data-p="${esc(p.id)}"><span class="pk">${pic(p)}</span><span class="schild"><small>${esc(p.b)}</small>${art&&p.a=='trocken'?'<small>Trockenfutter</small>':''}${esc(name(p))}${v==1&&t!=BODEN[1]?`<em>${esc(t)}</em>`:''}</span></button>`).join('')}${'<i class="leer"></i>'.repeat((3-g[v].length%3)%3)}</div></section>`).join('')};
+const liste=()=>regal(finde(S.q),true)||'<div class="leerz"><p>Nichts gefunden. Ist das Futter neu, scanne die Packung oder erfasse es von Hand.</p><button class="voll" data-a="hand">Von Hand erfassen</button></div>';
+const sortiert=()=>regal(S.p.filter(p=>p.a==(S.e.art||'nass')))||`<div class="leerz"><p>Noch kein ${ART[S.e.art||'nass']} im Regal. Scanne eine Packung, um sie aufzunehmen.</p><button class="voll" data-n="scannen">Zum Scannen</button></div>`;
+const raten=(attr,an)=>`<div class="rate">${[2,1,0].map(v=>`<button class="f${v}" ${attr(v)} aria-pressed="${an(v)}">${M[v]}<svg viewBox="0 0 120 80" aria-hidden="true">${head(v,`var(--f${v})`)}</svg></button>`).join('')}</div>`;
+/* Die Bewertung, die gerade eben auf dieser Seite gemacht wurde. Nach 30 Minuten gilt ein neuer Tipp als neue Fütterung. */
+const frisch=(p,c)=>{const r=S.r.find(r=>r.id==S.pick[c]&&r.p==p);return r&&Date.now()-r.t<18e5?r:null};
 const seitZuletzt=()=>S.r.filter(r=>r.u>(S.e.sicher||0)).length;
 
 /* ---------- Ansichten ---------- */
-const BEISPIEL={c:'#2b7f9e',k:'dose',m:'b',code:'4260474320134'};
+const riesig=(t,max)=>{const w=t.split(' ');let z=[t];
+  if(t.length>11&&w.length>1){let b=1e9;for(let i=1;i<w.length;i++){const x=[w.slice(0,i).join(' '),w.slice(i).join(' ')],g=Math.max(x[0].length,x[1].length);if(g<b){b=g;z=x}}}
+  return`<h1 class="riesig" data-max="${max||150}">${z.map(x=>`<span>${esc(x)}</span>`).join(' ')}</h1>`};
+const napf=()=>{const l=[...new Set([...S.r].sort((a,b)=>b.t-a.t).map(r=>r.p))].slice(0,3).map(id=>S.p.find(p=>p.id==id)).filter(Boolean);return l.length?`<h2>Zuletzt im Napf</h2><div class="napf">${l.map(p=>`<button data-p="${esc(p.id)}"><i>${pic(p)}</i>${esc(name(p))}</button>`).join('')}</div>`:''};
 const V={
-scannen(){const an=kam.an||kam.warte;return`<div class="field fn ${an?'an-k':''}"><h1 class="ask">Schon mal probiert?</h1><p style="margin-top:6px">Halte die Packung eine Handlänge entfernt.</p><div class="cam ${an?'an':''}">${an?'':can(BEISPIEL,1)}<svg class="fr line" viewBox="0 0 120 120" aria-hidden="true"><path d="M2 24V14A12 12 0 0 1 14 2h10M96 2h10a12 12 0 0 1 12 12v10M118 96v10a12 12 0 0 1-12 12H96M24 118H14a12 12 0 0 1-12-12V96"/></svg><i></i></div></div>
-<div class="sheet"><div class="scan"><button class="go" data-a="scan">${an?'Stoppen':'Scannen'}</button></div>
+scannen(){const an=kam.an||kam.warte;return`<div class="oben start"><div class="field fn">${an?`<h1 class="weg">Scannen</h1><p>Halte die Packung eine Handlänge entfernt.</p><div class="cam"><svg class="fr line" viewBox="0 0 120 120" aria-hidden="true"><path d="M2 24V14A12 12 0 0 1 14 2h10M96 2h10a12 12 0 0 1 12 12v10M118 96v10a12 12 0 0 1-12 12H96M24 118H14a12 12 0 0 1-12-12V96"/></svg><i></i></div>`:`<h1 class="riesig" data-max="104"><span>Schon mal probiert?</span></h1>${peek('n')}`}</div>
+<div class="sheet"><button class="go" data-a="scan">${an?'Stoppen':'<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>Scannen'}</button>
 ${kam.an&&(kam.licht||kam.zoom)?`<div class="werk">${kam.licht?`<button data-a="licht" aria-pressed="${kam.hell}">${kam.hell?'Licht aus':'Licht an'}</button>`:''}${kam.zoom?`<button data-a="zoom">Zoom ${kam.zoom}×</button>`:''}</div>`:''}
 <p class="meld" id="meld" role="status" ${kam.text?'':'hidden'}>${esc(kam.text)}</p>
 ${suche()}<div id="hits">${S.q.trim()?liste():''}</div>
-${seitZuletzt()>=10&&Date.now()-(S.e.sicher||0)>30*D?'<div class="hin"><p>Deine Bewertungen liegen nur auf diesem Handy. Zeit für eine Sicherung.</p><button data-n="sicherung">Zur Sicherung</button></div>':''}</div>`},
+<div id="rest" ${S.q.trim()?'hidden':''}>${an?'':napf()}
+${seitZuletzt()>=10&&Date.now()-(S.e.sicher||0)>30*D?'<div class="hin"><p>Deine Bewertungen liegen nur auf diesem Handy. Zeit für eine Sicherung.</p><button data-n="sicherung">Zur Sicherung</button></div>':''}</div></div></div>`},
 
-futter(id){const p=S.p.find(x=>x.id==id);if(!p)return V.sorten();const[l,t]=verdict(id),h=rs(id);
-return`<div class="field f${l}">${BACK}<div class="what"><div><p>${esc(p.b)}${p.a=='trocken'?', Trockenfutter':''}</p><h2>${esc(name(p))}</h2></div>${pic(p)}</div><h1 class="verdict ${t.length>11?'long':''}">${esc(t)}</h1>${peek(l)}</div>
-<div class="sheet"><h2 style="margin-top:24px">Wie war es heute?</h2>${S.cats.map(c=>{const r=rs(id,c.id),k=st(r);return`<div class="cat"><div class="ch">${av(c,k.v)}<div><h3>${esc(c.n)}</h3><span class="s">${k.t}</span></div><div class="moods" role="img" aria-label="Letzte Bewertungen: ${r.slice(0,4).map(x=>M[x.v]).join(', ')||'keine'}">${r.slice(0,4).map(x=>face(x.v)).join('')}</div></div>${raten(v=>`data-r="${esc(c.id)}:${v}"`,v=>S.pick[c.id]===v)}</div>`}).join('')}
-${Object.keys(S.pick).length?'<div class="save"><button class="go" data-a="rate">Bewertung speichern</button></div>':''}
-<h2>Verlauf</h2>${h.map(r=>{const c=S.cats.find(c=>c.id==r.c);if(!c)return'';const e=S.ed==r.id;return`<div class="log">${face(r.v)}<p>${esc(c.n)}: ${M[r.v].toLowerCase()}<br><span class="s">${ago(r.t)}</span></p>${e?'':`<button data-ed="${esc(r.id)}" aria-label="Bewertung von ${esc(c.n)}, ${ago(r.t)}, ändern">Ändern</button>`}</div>${e?`<div class="edit">${raten(v=>`data-set="${v}"`,v=>r.v==v)}<div class="two"><button class="ln" data-a="delrate">Eintrag löschen</button><button class="ln" data-a="noedit">Abbrechen</button></div></div>`:''}`}).join('')||'<p class="s">Noch leer. Bewerte die Sorte nach dem Füttern.</p>'}
+futter(id){const p=S.p.find(x=>x.id==id);if(!p)return V.sorten();const[l,t]=verdict(id),h=rs(id),viele=S.cats.length>1,h0=h[0],c0=h0&&S.cats.find(c=>c.id==h0.c);
+return`<div class="oben"><div class="field f${l}"><div class="wer">${BACK}<div><p>${esc(p.b)}${p.a=='trocken'?', Trockenfutter':''}</p><h2>${esc(name(p))}</h2></div>${pic(p)}</div>${riesig(t)}<p class="grund">${h0&&/verschmäht/.test(t)?`Das war ${ago(h0.t)}.`:h0?`${viele&&c0?esc(c0.n)+': zuletzt':'Zuletzt'} ${M[h0.v].toLowerCase()}, ${ago(h0.t)}`:'Probier es aus und bewerte es hier.'}</p>${peek(l)}</div>
+<div class="wie ${viele?'mehr':''}"><h2>Wie war es heute?</h2>${S.cats.map(c=>{const k=st(rs(id,c.id));return`${viele?`<div class="ch">${av(c,k.v)}<div><h3>${esc(c.n)}</h3><span class="s">${k.t}</span></div></div>`:''}${raten(v=>`data-r="${esc(c.id)}:${v}"`,v=>frisch(id,c.id)?.v===v)}`}).join('')}</div></div>
+<div class="sheet"><h2 style="margin-top:14px">Verlauf</h2>${h.map(r=>{const c=S.cats.find(c=>c.id==r.c);if(!c)return'';const e=S.ed==r.id;return`<div class="log"><i class="f${r.v}"></i><p>${viele?esc(c.n)+': '+M[r.v].toLowerCase():M[r.v]}<br><span class="s">${ago(r.t)}</span></p>${e?'':`<button data-ed="${esc(r.id)}" aria-label="Bewertung von ${esc(c.n)}, ${ago(r.t)}, ändern">Ändern</button>`}</div>${e?`<div class="edit">${raten(v=>`data-set="${v}"`,v=>r.v==v)}<div class="two"><button class="ln" data-a="delrate">Eintrag löschen</button><button class="ln" data-a="noedit">Abbrechen</button></div></div>`:''}`}).join('')||'<p class="s">Noch leer. Bewerte die Sorte nach dem Füttern.</p>'}
 <h2>Angaben</h2><p class="s">${p.codes.length?'Barcode '+p.codes.map(esc).join(', '):'Noch ohne Barcode'}</p>${p.src=='opff'&&p.codes[0]?`<p class="s">Name aus <a href="https://world.openpetfoodfacts.org/product/${esc(p.codes[0])}" target="_blank" rel="noopener noreferrer">Open Pet Food Facts</a> (ODbL)</p>`:''}<button class="ln" data-n="sorte-${esc(p.id)}">Angaben ändern</button></div>`},
 
 neu(){return formular(false)},
@@ -65,13 +77,13 @@ sorte(id){return S.p.some(p=>p.id==id)?formular(true):V.sorten()},
 zuordnen(){return`<div class="plain">${BACK}<h1>Welche Sorte ist es?</h1><p class="s" style="margin-top:8px">Der Barcode ${esc(S.d.code)} wird dieser Sorte hinzugefügt. Praktisch, wenn es sie in mehreren Packungsgrössen gibt.</p><div style="margin-top:12px">${[...S.p].sort((a,b)=>(a.b+name(a)).localeCompare(b.b+name(b),'de')).map(p=>item(p,'z')).join('')}</div></div>`},
 
 sorten(){const art=S.e.art||'nass';
-return`<div class="plain"><h1>Alle Sorten</h1>${suche()}<div id="rest" ${S.q.trim()?'hidden':''}><div class="seg" role="group" aria-label="Futterart" style="margin-top:18px">${Object.entries(ART).map(([a,t])=>`<button data-sa="${a}" aria-pressed="${a==art}">${t}</button>`).join('')}</div>${S.cats.length>1?`<div class="chips">${[{id:'',n:'Alle Katzen'},...S.cats].map(c=>`<button data-f="${esc(c.id)}" aria-pressed="${S.f==c.id}">${esc(c.n)}</button>`).join('')}</div>`:''}<label for="so">Sortieren</label><select id="so">${[['best','Beliebteste zuerst'],['worst','Unbeliebteste zuerst'],['neu','Zuletzt bewertet']].map(([v,t])=>`<option value="${v}" ${S.e.sort==v?'selected':''}>${t}</option>`).join('')}</select></div>
-<div id="hits" style="margin-top:12px">${S.q.trim()?liste():sortiert()}</div></div>`},
+return`<h1 class="weg">Alle Sorten</h1><div class="kopf">${suche()}<div id="rest" ${S.q.trim()?'hidden':''}><div class="art" role="group" aria-label="Futterart">${Object.entries(ART).map(([a,t])=>`<button data-sa="${a}" aria-pressed="${a==art}">${t}</button>`).join('')}</div>${S.cats.length>1?`<div class="chips" role="group" aria-label="Katze">${[{id:'',n:'Alle Katzen'},...S.cats].map(c=>`<button data-f="${esc(c.id)}" aria-pressed="${S.f==c.id}">${esc(c.n)}</button>`).join('')}</div>`:''}</div><div style="height:12px"></div></div>
+<div id="hits">${S.q.trim()?liste():sortiert()}</div>`},
 
 katzen(){return`<div class="plain"><h1>Meine Katzen</h1><div style="margin-top:14px">${S.cats.map(c=>`<button class="cat ch" data-k="${esc(c.id)}">${av(c,'n')}<span><h3>${esc(c.n)}</h3><span class="s">${zahl(S.r.filter(r=>r.c==c.id).length,'Bewertung','Bewertungen')}</span></span><span class="s" style="flex:none">Ändern</span></button>`).join('')}</div>
 <button class="voll" style="margin-top:20px" data-k="neu">Katze hinzufügen</button>
 <h2>Sicherung</h2><p class="s">${S.e.sicher?`Letzte Sicherung ${ago(S.e.sicher)}, seither ${zahl(seitZuletzt(),'Bewertung','Bewertungen')}.`:'Noch keine Sicherung. Deine Daten liegen nur auf diesem Handy.'}</p><button class="voll" data-n="sicherung">Sichern oder wiederherstellen</button>
-<h2>Über die App</h2><p class="s">Neue Barcodes schlägt die App bei <a href="https://world.openpetfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Pet Food Facts</a> nach (Daten unter <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>). Dorthin geht nur der Barcode. Katzen, Fotos und Bewertungen bleiben auf diesem Handy.</p><p class="s" style="margin-top:8px">Barcode-Leser: zxing-wasm (MIT) mit zxing-cpp (Apache 2.0). Texterkennung: Tesseract.js (Apache 2.0). Schrift: Gabarito (SIL OFL 1.1).</p></div>`},
+<h2>Über die App</h2><p class="s" style="margin-bottom:8px">Version ${VERSION.nr} vom ${VERSION.tag}</p><p class="s">Neue Barcodes schlägt die App bei <a href="https://world.openpetfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Pet Food Facts</a> nach (Daten unter <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>). Dorthin geht nur der Barcode. Katzen, Fotos und Bewertungen bleiben auf diesem Handy.</p><p class="s" style="margin-top:8px">Barcode-Leser: zxing-wasm (MIT) mit zxing-cpp (Apache 2.0). Texterkennung: Tesseract.js (Apache 2.0). Schrift: Sofia Sans (SIL OFL 1.1).</p></div>`},
 
 katze(id){const c=S.cats.find(c=>c.id==id),neu=!c,erste=!S.cats.length;if(!S.kd)S.kd=neu?{n:'',img:''}:{n:c.n,img:c.img};const d=S.kd,has=Daten.okBild(d.img);
 return`<div class="plain">${erste?'':BACK}<h1>${erste?'Wie heisst deine Katze?':neu?'Neue Katze':esc(c.n)}</h1>${erste?'<p style="margin-top:10px">Danach kannst du gleich das erste Futter scannen. Weitere Katzen fügst du später hinzu.</p>':''}<form id="kf">
@@ -88,7 +100,7 @@ ${teilbar?'<button class="go" style="margin-top:20px" data-a="teilen">Sicherung 
 const formular=alt=>{const d=S.d,art=d.a||'nass',k=d.k||(art=='trocken'?'sack':'dose'),vor=f=>[...new Set(S.p.map(p=>p[f]).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
 return`<div class="field fn">${BACK}<h1>${alt?'Angaben ändern':'Neue Sorte'}</h1>${alt?'':'<p style="margin:8px 0 16px">Dieses Futter kennt die App noch nicht. Einmal erfassen genügt.</p>'}${peek('n')}</div><div class="sheet"><form id="nf">
 ${d.code&&!alt?`<p style="margin-top:24px">Barcode <b>${esc(d.code)}</b><br><span class="s">Stimmt die Nummer mit der Packung überein? Sonst geh zurück und scanne nochmals.</span></p><p class="meld" id="dbm" role="status">${esc(d.info||'')}</p>${S.p.length?'<button type="button" class="ln" data-n="zuordnen">Diese Sorte habe ich schon erfasst</button>':''}`:'<div style="height:12px"></div>'}
-<h3 style="margin:18px 0 6px">Foto</h3><input id="ph" type="file" accept="image/*" capture="environment" hidden><input id="pg" type="file" accept="image/*" hidden><button type="button" class="voll" style="margin-top:0" data-a="knipsen">${Daten.okBild(d.img)?'Neu fotografieren':'Packung fotografieren'}</button>${Daten.okBild(d.img)?'':'<p class="s" style="margin-top:8px">Die App liest den Text auf der Vorderseite. Marke und Sorte kannst du dann antippen.</p>'}<button type="button" class="ln" data-a="galerie">Aus der Galerie wählen</button>${Daten.okBild(d.img)?`<div class="what" style="align-items:center;margin-top:34px"><button type="button" class="ln" data-a="keinbild">Foto entfernen</button>${pic(d)}</div>`:''}
+<h3 style="margin:18px 0 6px">Foto</h3><input id="ph" type="file" accept="image/*" capture="environment" hidden><input id="pg" type="file" accept="image/*" hidden><button type="button" class="voll" style="margin-top:0" data-a="knipsen">${Daten.okBild(d.img)?'Neu fotografieren':'Packung fotografieren'}</button>${Daten.okBild(d.img)?'':'<p class="s" style="margin-top:8px">Fotografiere die Vorderseite nah und gerade. Die App füllt Marke und Sorte aus, soweit sie sie lesen kann.</p>'}<button type="button" class="ln" data-a="galerie">Aus der Galerie wählen</button>${Daten.okBild(d.img)?`<div class="what" style="align-items:center;margin-top:34px"><button type="button" class="ln" data-a="keinbild">Foto entfernen</button>${pic(d)}</div>`:''}
 <div id="tx" role="status">${tafel()}</div>
 <label id="al">Futterart</label><div class="seg" role="group" aria-labelledby="al">${Object.entries(ART).map(([a,t])=>`<button type="button" data-art="${a}" aria-pressed="${a==art}">${t}</button>`).join('')}</div>
 <label for="b">Marke</label><input id="b" required maxlength="40" autocomplete="off" list="bl" value="${esc(d.b)}"><datalist id="bl">${vor('b')}</datalist>
@@ -103,8 +115,8 @@ const FELD={b:'Marke',n:'Sorte',l:'Linie'},LANG={b:40,n:60,l:40};
 const teile=t=>(t||'').split(/\s+/).filter(Boolean);
 const tafel=()=>{const d=S.d,x=d.les;if(!x)return'';
   if(x.stand!='da')return`<p class="meld">${{laeuft:'Der Text wird gelesen … Du kannst schon weiter ausfüllen.',leer:'Auf dem Foto war kein Text lesbar. Versuch es näher und ohne Spiegelung, oder trag das Futter selbst ein.',fehler:'Der Text liess sich nicht lesen. Beim ersten Mal braucht es dafür Internet. Trag das Futter bitte selbst ein.'}[x.stand]}</p>`;
-  const z=d.ziel||'b',in_=teile(d[z]).map(norm);
-  return`<div class="tafel"><h3>Was steht wo?</h3><p class="s">Wähle ein Feld und tippe die passenden Wörter an.</p><div class="seg" role="group" aria-label="Feld">${Object.entries(FELD).map(([f,t])=>`<button type="button" data-ziel="${f}" aria-pressed="${f==z}">${t}<span>${esc(d[f])||'leer'}</span></button>`).join('')}</div><div class="chips" role="group" aria-label="Gelesene Wörter">${x.w.map((w,i)=>`<button type="button" data-w="${i}" aria-pressed="${in_.includes(norm(w))}">${esc(w)}</button>`).join('')}</div></div>`};
+  const z=d.ziel||'b',in_=teile(d[z]).map(norm),fehlt=['b','n'].filter(f=>!d[f]).map(f=>FELD[f]);
+  return`<p class="meld">${x.aus.length?`Vom Foto ausgefüllt: ${x.aus.map(f=>FELD[f]).join(', ')}. Bitte kurz prüfen.`:'Marke und Sorte waren auf dem Foto nicht sicher zu erkennen.'}${x.aus.length&&fehlt.length?` ${fehlt.join(' und ')} bitte noch eintragen.`:''}</p><details class="tafel" ${x.auf?'open':''}><summary>Gelesene Wörter antippen</summary><p class="s">Wähle ein Feld und tippe die passenden Wörter an.</p><div class="seg" role="group" aria-label="Feld">${Object.entries(FELD).map(([f,t])=>`<button type="button" data-ziel="${f}" aria-pressed="${f==z}">${t}<span>${esc(d[f])||'leer'}</span></button>`).join('')}</div><div class="chips" role="group" aria-label="Gelesene Wörter">${x.w.map((w,i)=>`<button type="button" data-w="${i}" aria-pressed="${in_.includes(norm(w))}">${esc(w)}</button>`).join('')}</div></details>`};
 /* Zeichnet nur die Tafel neu, damit beim Tippen in den Feldern nichts verloren geht. */
 const tafelNeu=()=>{const e=$('#tx');if(e)e.innerHTML=tafel()};
 const setze=(f,t)=>{S.d[f]=t;const e=$('#'+f);if(e)e.value=t};
@@ -112,19 +124,24 @@ const wort=i=>{const d=S.d,z=d.ziel||'b',w=d.les.w[i],l=teile(d[z]),ohne=l.filte
   if(neu.length>LANG[z])return toast(`${FELD[z]} ist schon voll.`);setze(z,neu);tafelNeu();$(`[data-w="${i}"]`)?.focus()};
 const lies=async f=>{
   const nr=neueId();S.d.les={nr,stand:'laeuft',w:[]};tafelNeu();
-  let w=null,stand;try{w=await Text.lesen(f);stand=w?.length?'da':'leer'}catch{stand='fehler'}
-  const d=S.d;if(d.les?.nr!=nr)return;if(!w&&stand!='fehler'){delete d.les;return tafelNeu()}
-  d.les={nr,stand,w:w||[]};
-  /* Schon erfasste Marken und Linien erkennt die App selbst, auch wenn sie zusammen- oder auseinandergeschrieben sind. */
-  const eng=t=>norm(t).replace(/[^a-z0-9]/g,''),alles=eng(d.les.w.join('')),einzeln=d.les.w.map(eng);
-  const kennt=(k,l)=>[...new Set(l.map(p=>p[k]))].filter(x=>eng(x||'').length>3&&(alles.includes(eng(x))||teile(x).every(y=>einzeln.includes(eng(y))))).sort((a,b)=>b.length-a.length)[0];
-  if(!d.b){const b=kennt('b',S.p);if(b)setze('b',b)}
-  if(d.b&&!d.l&&!d.id){const l=kennt('l',S.p.filter(p=>p.b==d.b));if(l)setze('l',l)}
+  let e=null,stand;try{e=await Text.lesen(f);stand=e?.zeilen.flat(2).length?'da':'leer'}catch{stand='fehler'}
+  const d=S.d;if(d.les?.nr!=nr)return;if(!e&&stand!='fehler'){delete d.les;return tafelNeu()}
+  d.les={nr,stand,w:[...new Set((e?.w||[]).map(Woerter.richtig))],aus:[]};
+  /* Füllt nur leere Felder und solche, die ein früheres Foto gefüllt hat. Selbst Eingetipptes bleibt stehen. */
+  if(stand=='da'){
+    const f=Woerter.felder(e.zeilen,S.p.map(p=>({b:p.b,l:p.l}))),auto=d.auto||{};
+    /* Andere Marke als beim vorigen Foto: Dessen Angaben gehören nicht zu diesem Futter. */
+    if(f.b&&auto.b&&f.b!=auto.b)for(const k of['b','l','n'])if(auto[k]&&d[k]==auto[k]){setze(k,'');delete auto[k]}
+    for(const k of d.id?['b','n']:['b','l','n']){const v=f[k].slice(0,LANG[k]).trim();if(v&&(!d[k]||d[k]==auto[k])){setze(k,v);auto[k]=v;d.les.aus.push(k)}}
+    d.auto=auto;d.les.auf=!d.les.aus.length;if(d.les.auf&&!d.les.w.length)d.les.stand='leer';
+  }
   d.ziel=d.b?'n':'b';tafelNeu();
 };
 
 /* ---------- Zeichnen ---------- */
-const NAV=[['scannen','Scannen','M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16'],['sorten','Sorten','M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'],['katzen','Katzen','M4 20V5l5 4h6l5-4v15q-8 3-16 0zM9 14h.01M15 14h.01']];
+/* Schreibt grosse Wörter so gross, dass sie die Breite füllen, höchstens data-max. Auf niedrigen Bildschirmen kleiner, damit die Knöpfe sichtbar bleiben. */
+const passt=()=>document.querySelectorAll('.riesig').forEach(e=>{const z=[...e.children],b=e.parentElement.clientWidth-48,hoch=$('#m').clientHeight;if(b<1)return;e.style.fontSize='100px';const w=Math.max(...z.map(s=>s.offsetWidth));e.style.fontSize=Math.floor(Math.min(hoch<580?120/z.length:150,+e.dataset.max||150,100*b/w))+'px'});
+const NAV=[['scannen','Scannen','M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16'],['sorten','Sorten','M3 10h18M3 20h18M6 10V5h4v5M14 10V4h4v6M6 20v-5h4v5M14 20v-6h4v6'],['katzen','Katzen','M4 20V5l5 4h6l5-4v15q-8 3-16 0zM9 14h.01M15 14h.01']];
 const ORT={futter:'sorten',sorte:'sorten',katze:'katzen',sicherung:'katzen'};
 const video=document.createElement('video');video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');
 const draw=()=>{
@@ -141,7 +158,7 @@ const draw=()=>{
     if(v=='futter'){const p=S.p.find(p=>p.id==id);if(p&&p.a!=(S.e.art||'nass'))S.e={...S.e,art:p.a}}
   }
   const m=$('#m'),y=wechsel?0:m.scrollTop;m.classList.toggle('fresh',wechsel);last=h;
-  m.innerHTML=V[v](id);m.scrollTop=y;
+  $('#app').dataset.v=v;m.innerHTML=V[v](id);passt();m.scrollTop=y;
   if(v=='scannen'&&(kam.an||kam.warte)){$('.cam').prepend(video);if(kam.an)video.play().catch(()=>{})}
   $('nav').hidden=!S.cats.length;
   $('nav').innerHTML=NAV.map(([n,t,d])=>`<button data-n="${n}" ${n==(ORT[v]||v)?'aria-current="page"':''}><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t}</button>`).join('');
@@ -182,6 +199,14 @@ const gesichert=()=>{S.e={...S.e,sicher:Date.now()};draw()};
 
 /* ---------- Aktionen ---------- */
 const rated=async(t,old)=>{S.ed='';if(await draw())toast(t+verdict(seite().id)[1],()=>S.r=old)};
+/* Ein Tipp speichert. Wer gleich danach etwas anderes antippt, verbessert dieselbe Bewertung, statt eine zweite anzulegen. */
+const bewerte=async(c,v,knopf)=>{
+  const p=seite().id,t=Date.now(),old=S.r,da=frisch(p,c);if(da?.v===v)return;
+  if(da)S.r=old.map(r=>r.id==da.id?{...r,v,u:t}:r);
+  else{const id=neueId();S.r=[...old,{id,p,c,v,t,u:t}];S.pick[c]=id}
+  const ok=draw();$(`[data-r="${knopf}"]`)?.focus({preventScroll:true});
+  if(await ok)toast(`${M[v]} gespeichert`,()=>S.r=old);
+};
 const act={
 back(){const{v,id}=seite();go({neu:'scannen',zuordnen:'neu',sorte:'futter-'+id,katze:'katzen',sicherung:S.cats.length?'katzen':'katze-neu'}[v]||'sorten')},
 scan:scannen,
@@ -197,7 +222,6 @@ knipsen(){$('#ph').click()},
 galerie(){$('#pg').click()},
 delcat(){const{id}=seite(),c=S.cats.find(c=>c.id==id),o=[S.cats,S.r];S.cats=o[0].filter(x=>x.id!=id);S.r=o[1].filter(r=>r.c!=id);if(S.f==id)S.f='';after=[c.n+' entfernt',()=>{[S.cats,S.r]=o}];go('katzen')},
 delsorte(){const{id}=seite(),o=[S.p,S.r];S.p=o[0].filter(x=>x.id!=id);S.r=o[1].filter(r=>r.p!=id);S.d={};after=['Sorte gelöscht',()=>{[S.p,S.r]=o}];go('sorten')},
-async rate(){const p=seite().id,t=Date.now(),old=S.r;S.r=[...old,...Object.entries(S.pick).map(([c,v])=>({id:neueId(),p,c,v,t,u:t}))];S.pick={};last=null;if(await draw())toast('Gespeichert',()=>S.r=old)},
 async teilen(){const f=teilDatei(Daten.packen(S));if(!f)return act.laden();try{await navigator.share({files:[f],title:'Mäkel-App Sicherung'});gesichert();toast('Sicherung weitergegeben')}catch(e){if(e.name!='AbortError')toast('Verschicken hat nicht geklappt. Speichere die Datei auf dem Handy.')}},
 laden(){const u=URL.createObjectURL(new Blob([Daten.packen(S)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=dateiname()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);gesichert();toast('Die Datei liegt in deinen Downloads.')},
 nichteinspielen(){S.im=null;draw()},
@@ -217,21 +241,21 @@ document.addEventListener('click',e=>{
   else if(d.ed){S.ed=d.ed;draw();$('[data-set][aria-pressed=true]')?.focus()}
   else if(d.set){const old=S.r;S.r=old.map(r=>r.id==S.ed?{...r,v:+d.set,u:Date.now()}:r);rated('Geändert. Urteil: ',old)}
   else if('f'in d){S.f=d.f;draw()}
-  else if(d.r){const i=d.r.lastIndexOf(':'),c=d.r.slice(0,i),v=+d.r.slice(i+1);if(S.pick[c]===v)delete S.pick[c];else S.pick[c]=v;draw();$(`[data-r="${d.r}"]`)?.focus()}
+  else if(d.r){const i=d.r.lastIndexOf(':');bewerte(d.r.slice(0,i),+d.r.slice(i+1),d.r)}
   else if(d.a)act[d.a]();
 });
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.id=='q'){const zu=!S.q.trim();S.q=t.value;const an=!!S.q.trim(),r=$('#rest');if(r)r.hidden=an;$('#hits').innerHTML=an?liste():r?sortiert():'';if(zu&&an)t.closest('form').scrollIntoView({block:'start'})}
+  if(t.id=='q'){const zu=!S.q.trim();S.q=t.value;const an=!!S.q.trim(),r=$('#rest');if(r)r.hidden=an;$('#hits').innerHTML=an?liste():seite().v=='sorten'?sortiert():'';if(zu&&an)t.closest('form').scrollIntoView({block:'start'})}
   if(['b','n','l','k'].includes(t.id)){S.d[t.id]=t.value;if(S.d.les?.stand=='da')tafelNeu()}
   if(t.id=='kn'&&S.kd)S.kd.n=t.value;
 });
 document.addEventListener('change',async e=>{const t=e.target,f=t.files?.[0];
-  if(t.id=='so'){S.e={...S.e,sort:t.value};draw()}
   if(!f)return;
   if(t.id=='ph'||t.id=='pg'){const d=S.d;shrink(f,0,u=>{if(S.d!==d)return;d.img=u;draw()});lies(f)}
   if(t.id=='kp'){const d=S.kd;shrink(f,1,u=>{if(S.kd!==d)return;d.img=u;draw()})}
   if(t.id=='im'){try{S.im=Daten.auspacken(await f.text());draw()}catch{t.value='';toast('Das ist keine lesbare Sicherung der Mäkel-App.')}}
 });
+document.addEventListener('toggle',e=>{if(e.target.matches?.('details.tafel')&&S.d.les)S.d.les.auf=e.target.open},true);
 document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,t=Date.now();
   if(id=='sf')$('#q').blur();
   if(id=='kf'){
@@ -252,7 +276,8 @@ document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id,t
   }
 });
 addEventListener('hashchange',()=>{$('#toast').hidden=true;draw();if(after){toast(...after);after=null}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(kam.an||kam.warte)){kameraAus();draw()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(kam.an||kam.warte){kameraAus();draw()}}else if(seite().v=='futter'&&!S.ed)draw()});
+addEventListener('resize',passt);document.fonts?.addEventListener('loadingdone',passt);
 
 (async()=>{
   try{const o=await Daten.laden();S.cats=o.cats;S.p=o.p;S.r=o.r;S.e=o.e}
